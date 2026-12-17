@@ -1,0 +1,95 @@
+{
+  "name": "Klaviyo & Stripe Partner Leads -> Email Enrichment -> Google Sheets",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/instrumental_bin~klaviyo-partners-scraper/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"platform\": \"Shopify Plus\",\n  \"region\": \"United States\",\n  \"enrichWebsite\": true,\n  \"includeMarkdown\": false,\n  \"maxItems\": 50\n}",
+        "options": {}
+      },
+      "id": "apify-klaviyo-1",
+      "name": "Fetch Klaviyo Partner Agencies (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.emails || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "filter-emails-1",
+      "name": "Keep Agencies With Emails",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "name": "Agency Name", "value": "={{ $json.name }}", "type": "string" },
+            { "name": "Tier", "value": "={{ $json.tier || '' }}", "type": "string" },
+            { "name": "Website", "value": "={{ $json.website || '' }}", "type": "string" },
+            { "name": "Primary Email", "value": "={{ $json.emails[0] }}", "type": "string" },
+            { "name": "LinkedIn", "value": "={{ $json.socials?.linkedin || '' }}", "type": "string" },
+            { "name": "Platforms", "value": "={{ ($json.platforms || []).join(', ') }}", "type": "string" },
+            { "name": "Locations", "value": "={{ ($json.locations || []).join(', ') }}", "type": "string" }
+          ]
+        }
+      },
+      "id": "format-lead-1",
+      "name": "Format Lead Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [960, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Fetch Klaviyo Partner Agencies (Apify)", "type": "main", "index": 0 }]]
+    },
+    "Fetch Klaviyo Partner Agencies (Apify)": {
+      "main": [[{ "node": "Keep Agencies With Emails", "type": "main", "index": 0 }]]
+    },
+    "Keep Agencies With Emails": {
+      "main": [[{ "node": "Format Lead Row", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

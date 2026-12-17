@@ -1,0 +1,67 @@
+{
+  "name": "AI & Cloud SaaS Outage Monitor (OpenAI, Claude, GitHub, Cloudflare) -> Slack/Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 15 }]
+        }
+      },
+      "id": "schedule-1",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/instrumental_bin~saas-statuspage-monitor/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"vendors\": [\"openai\", \"anthropic\", \"github\", \"cloudflare\", \"vercel\", \"supabase\"],\n  \"activeIncidentsOnly\": true,\n  \"includeRecentIncidents\": true,\n  \"includeMarkdown\": true\n}",
+        "options": {}
+      },
+      "id": "apify-status-1",
+      "name": "Check 6 Critical SaaS Statuspages (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"SaaS Incident Alert: \" + $json.vendorName + \" — \" + $json.statusDescription + \"\\n\" + ($json.markdownDigest || $json.baseUrl)\n}",
+        "options": {}
+      },
+      "id": "slack-alert-1",
+      "name": "Send Slack Outage Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": {
+      "main": [[{ "node": "Check 6 Critical SaaS Statuspages (Apify)", "type": "main", "index": 0 }]]
+    },
+    "Check 6 Critical SaaS Statuspages (Apify)": {
+      "main": [[{ "node": "Send Slack Outage Alert", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
